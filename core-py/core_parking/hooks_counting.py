@@ -14,7 +14,6 @@ C3 的 config.py 注入 app.options；缺省 ``"state"``）。
 from __future__ import annotations
 
 import logging
-import math
 import threading
 import time
 from collections import deque
@@ -27,8 +26,6 @@ from .occupancy import Occupancy, SeqAllocator
 log = logging.getLogger(__name__)
 
 _PREVIEW_FRAMES = 64   # 每路保留的最近抽样帧数（/preview.json?seq= 对齐快照）
-_RETURN_DIST = 0.15    # 同一轨迹反向穿越离上次计数锚点的最大距离（归一化），超过视为 ID 跳变
-_COUNTED_TRACKS = 1024  # 每路记住的已计数轨迹数（按插入顺序淘汰最旧）
 
 __all__ = ["COUNTING_EDITOR_KEYS", "CountingOptions", "ParkingHooks",
            "line_cross_config", "load_counting_override", "map_direction"]
@@ -254,20 +251,6 @@ class ParkingHooks:
         d = map_direction(ev.fields["direction"], self.counting.in_side)
         if d not in self.counting.count_directions:
             return []  # 不发事件、不改 occupancy（基座已记方向，防重复）
-        # 基座 line_cross 每条轨迹每个方向各计一次，反向穿越照样上报。跟踪器把离场车的
-        # track_id 交给画面边缘被裁切的停放车时，锚点跳到线另一侧 → 同一 ID 先 in 后 out。
-        # 真倒车在原穿越点附近折返；离上次计数锚点超过 _RETURN_DIST 的反向穿越按 ID 跳变丢弃。
-        counted = ctx.state.setdefault("counted", {})  # track_id -> (direction, anchor)
-        prev = counted.get(ev.track_id)
-        anchor = ev.fields.get("anchor")
-        if prev is not None and prev[0] != d and prev[1] and anchor \
-                and math.dist(prev[1], anchor) > _RETURN_DIST:
-            log.info("drop %s by track %s: reverse crossing %.2f from its %s crossing",
-                     d, ev.track_id, math.dist(prev[1], anchor), prev[0])
-            return []
-        counted[ev.track_id] = (d, anchor)
-        if len(counted) > _COUNTED_TRACKS:
-            counted.pop(next(iter(counted)))
         occ: Occupancy = ctx.state["occ"]
         occ.apply(d)
         ts = int(ev.wall_ms)

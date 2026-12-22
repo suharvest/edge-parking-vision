@@ -262,28 +262,3 @@ def test_occupancy_persisted_on_stream_removed(tmp_path):
     hooks.close()
     data = json.loads((tmp_path / "gate-a" / "occupancy.json").read_text())
     assert data["occupancy"] == 1
-
-
-def test_track_id_switch_reverse_crossing_not_counted(tmp_path):
-    """同一 track_id 先 in、后在远处 out：跟踪器把离场车的 ID 交给了画面边缘被裁切的
-    停放车（Pixabay 29947 实测：in 锚点 ≈(0.64,0.65)，out 锚点 ≈(0.92,0.57)），
-    不是倒车。只计 in；其他轨迹与近处折返（counting_reverse_in_out）不受影响。"""
-    hooks = _make_hooks(tmp_path, counting={
-        "line": {"a": [0.0, 0.62], "b": [1.0, 0.62]}, "in_side": "positive",
-        "capacity": 10})
-    ctx = FakeStreamContext("gate-a")
-    hooks.on_stream_added(ctx)
-    van = [("backward", [0.64, 0.65], 20200.0), ("forward", [0.92, 0.566], 23700.0)]
-    for i, (bdir, anchor, ts) in enumerate(van):
-        hooks.on_event(ctx, make_event(seq=i, wall_ms=ts, track_id=43, fields={
-            "line_id": "main", "direction": bdir, "anchor": anchor,
-            "class_id": 2, "score": 0.9}))
-    hooks.on_event(ctx, make_event(seq=9, wall_ms=24000.0, track_id=19, fields={
-        "line_id": "main", "direction": "forward", "anchor": [0.30, 0.58],
-        "class_id": 2, "score": 0.9}))
-    hooks.close()
-    got = [(r["body"]["track_id"], r["body"]["direction"])
-           for r in hooks.tx.records if r["kind"] == "crossing"]
-    assert got == [(43, "in"), (19, "out")]
-    occ: Occupancy = ctx.state["occ"]
-    assert (occ.in_today, occ.out_today, occ.occupancy) == (1, 1, 0)
