@@ -39,7 +39,7 @@ def _get(app, path: str):
 
 def _det(track_id, cx=0.5):
     return types.SimpleNamespace(cx=cx, cy=0.5, w=0.2, h=0.2, score=0.9,
-                                 class_id=0, track_id=track_id)
+                                 class_id=2, track_id=track_id)
 
 
 def _res(seq, dets):

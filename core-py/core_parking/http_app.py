@@ -300,8 +300,14 @@ class _Handler(BaseHTTPRequestHandler):
             out["seq"] = res.seq
             out["ts_ms"] = int(round(res.wall_ms))
             out["inference_ms"] = round(float(res.inference_ms), 6)
+            # Counting preset: draw only the classes the line_cross analyzer counts
+            # (app.options.classes); other COCO classes such as persons would
+            # otherwise be labelled exactly like vehicles.
+            shown = None if plate_preset else frozenset(self.app.classes)
             dets = []
             for d in res.detections:
+                if shown is not None and d.class_id not in shown:
+                    continue
                 scx, scy, sw, sh = box_to_source_norm(res.geom, d.cx, d.cy,
                                                       d.w, d.h)
                 dets.append({
