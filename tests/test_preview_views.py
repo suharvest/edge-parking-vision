@@ -37,9 +37,9 @@ def _get(app, path: str):
         return e.code, dict(e.headers), e.read()
 
 
-def _det(track_id, cx=0.5):
+def _det(track_id, cx=0.5, class_id=2):
     return types.SimpleNamespace(cx=cx, cy=0.5, w=0.2, h=0.2, score=0.9,
-                                 class_id=2, track_id=track_id)
+                                 class_id=class_id, track_id=track_id)
 
 
 def _res(seq, dets):
@@ -119,7 +119,7 @@ def test_preview_json_plate_preset_attaches_reads(app):
         app._tap_event(("t", "plate", _plate_env(3, 7, "皖AD06151", "green", 0.97)))
         app._tap_event(("t", "plate", _plate_env(4, 5, "沪B00001", cam="other")))
         app._tap_event(("t", "crossing", {"schema": "parking.crossing/1", "camera_id": "gate-a"}))
-        app.on_frame(ctx, _res(10, [_det(7), _det(8)]))
+        app.on_frame(ctx, _res(10, [_det(7, class_id=0), _det(8, class_id=0)]))
         _, _, raw = _get(app, "/preview.json?stream=gate-a")
         js = json.loads(raw)
         assert js["preset"] == "plate" and js["line"] is None
