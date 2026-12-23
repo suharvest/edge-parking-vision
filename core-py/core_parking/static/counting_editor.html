@@ -1,19 +1,20 @@
 <!doctype html>
-<html lang="zh">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>edge-parking 计数线</title>
+<title>edge-parking Counting Line</title>
 <style>
   :root { --bg: #15171a; --panel: #1f2226; --line: #30343a; --fg: #eceef1;
           --dim: #9aa0a6; --ok: #4dff88; --warn: #ffcf4d; --in: #4dd2ff; --out: #ff9d4d; }
   * { box-sizing: border-box; }
   body { font-family: system-ui, "PingFang SC", "Noto Sans CJK SC", sans-serif;
          margin: 0; background: var(--bg); color: var(--fg); }
-  header { padding: 10px 16px; display: flex; gap: 16px; align-items: baseline;
+  header { padding: 10px 16px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap;
            border-bottom: 1px solid var(--line); }
   header h1 { font-size: 17px; margin: 0; font-weight: 600; }
   header .hint { font-size: 13px; color: var(--dim); }
+  header .lang-toggle { margin-left: auto; font-size: 13px; padding: 5px 10px; }
   main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px;
          padding: 16px; align-items: start; }
   .stage { position: relative; background: #000; line-height: 0; }
@@ -44,8 +45,9 @@
 </head>
 <body>
 <header>
-  <h1>计数线设置 · Counting line</h1>
-  <span class="hint">在画面上拖动画线，或拖动端点调整 · Drag on the frame to draw the line, or drag an endpoint</span>
+  <h1 data-i18n="heading">Counting line</h1>
+  <span class="hint" data-i18n="hint">Drag on the frame to draw the line, or drag an endpoint</span>
+  <button id="langToggle" class="lang-toggle" type="button" aria-label="Switch language">中文</button>
 </header>
 <main>
   <div class="stage">
@@ -53,34 +55,90 @@
     <canvas id="overlay"></canvas>
   </div>
   <aside>
-    <h2>计数线 · Line</h2>
+    <h2 data-i18n="lineHeading">Line</h2>
     <div class="coords" id="coords">-</div>
     <div class="row">
-      <button id="swap">交换进出 · Swap in/out</button>
-      <button id="reset">撤销修改 · Revert</button>
+      <button id="swap" data-i18n="swap">Swap in/out</button>
+      <button id="reset" data-i18n="revert">Revert</button>
     </div>
-    <div class="row"><button id="save" class="primary" disabled>保存 · Save</button></div>
+    <div class="row"><button id="save" class="primary" disabled data-i18n="save">Save</button></div>
     <div class="msg" id="msg"></div>
-    <h2>实时计数 · Live counts</h2>
+    <h2 data-i18n="liveCounts">Live counts</h2>
     <div class="tiles">
-      <div class="tile"><div class="k">今日驶入 In</div><div class="v in" id="in">-</div></div>
-      <div class="tile"><div class="k">今日驶出 Out</div><div class="v out" id="out">-</div></div>
-      <div class="tile"><div class="k">在场 Inside</div><div class="v" id="occ">-</div></div>
-      <div class="tile"><div class="k">空余 Free</div><div class="v ok" id="free">-</div></div>
+      <div class="tile"><div class="k" data-i18n="inLabel">In today</div><div class="v in" id="in">-</div></div>
+      <div class="tile"><div class="k" data-i18n="outLabel">Out today</div><div class="v out" id="out">-</div></div>
+      <div class="tile"><div class="k" data-i18n="insideLabel">Inside</div><div class="v" id="occ">-</div></div>
+      <div class="tile"><div class="k" data-i18n="freeLabel">Free</div><div class="v ok" id="free">-</div></div>
     </div>
-    <h2>场内现有车辆数 · Vehicles inside now</h2>
+    <h2 data-i18n="vehiclesInside">Vehicles inside now</h2>
     <div class="row">
       <input type="number" id="occInput" min="0" step="1">
-      <button id="occSet">设置 · Set</button>
+      <button id="occSet" data-i18n="setBtn">Set</button>
     </div>
     <div class="msg" id="occMsg"></div>
   </aside>
 </main>
 <script>
-  // 计数线编辑：GET /config/counting 取当前配置，画面上拖出 a→b 两个端点，
-  // 保存时 PUT /config/counting（服务端校验、写 state_dir/app-options.override.json、
-  // 即时重配 line_cross；重启后从 override 恢复）。
-  // 进/出侧与 line_cross 一致：正侧 = (b-a)×(p-a) > 0 的一侧，in_side 取 positive/negative。
+  // Counting line editor: GET /config/counting loads current settings, drag a->b
+  // endpoints on the frame, PUT /config/counting validates, writes
+  // state_dir/app-options.override.json, and reconfigures line_cross immediately.
+  // Entry/exit side matches line_cross: positive side is (b-a)x(p-a) > 0.
+  const I18N = {
+    en: {
+      title: "edge-parking Counting Line",
+      heading: "Counting line",
+      hint: "Drag on the frame to draw the line, or drag an endpoint",
+      lineHeading: "Line",
+      swap: "Swap in/out",
+      revert: "Revert",
+      save: "Save",
+      liveCounts: "Live counts",
+      inLabel: "In today",
+      outLabel: "Out today",
+      insideLabel: "Inside",
+      freeLabel: "Free",
+      vehiclesInside: "Vehicles inside now",
+      setBtn: "Set",
+      langToggle: "中文",
+      tagIn: "IN",
+      tagOut: "OUT",
+      lineTooShort: "Line too short, drag again",
+      reverted: "Reverted to active configuration",
+      saved: "Saved, applied, and kept across restarts",
+      saveFailed: "Save failed: ",
+      invalidInt: "Enter an integer >= 0",
+      setOk: (n) => `Set to ${n}`,
+      setFailed: "Failed: ",
+    },
+    zh: {
+      title: "edge-parking 计数线",
+      heading: "计数线设置",
+      hint: "在画面上拖动画线，或拖动端点调整",
+      lineHeading: "计数线",
+      swap: "交换进出",
+      revert: "撤销修改",
+      save: "保存",
+      liveCounts: "实时计数",
+      inLabel: "今日驶入",
+      outLabel: "今日驶出",
+      insideLabel: "在场",
+      freeLabel: "空余",
+      vehiclesInside: "场内现有车辆数",
+      setBtn: "设置",
+      langToggle: "English",
+      tagIn: "进 IN",
+      tagOut: "出 OUT",
+      lineTooShort: "线太短，请重新拖动",
+      reverted: "已恢复为当前生效配置",
+      saved: "已保存并生效，重启后保留",
+      saveFailed: "保存失败: ",
+      invalidInt: "请输入 ≥ 0 的整数",
+      setOk: (n) => `已设为 ${n}`,
+      setFailed: "设置失败: ",
+    },
+  };
+
+  const LANG_STORAGE_KEY = "edge_parking_lang";
   const params = new URLSearchParams(location.search);
   const stream = params.get("stream") || "";
   const q = stream ? ("?stream=" + encodeURIComponent(stream)) : "";
@@ -90,14 +148,76 @@
   const c2d = canvas.getContext("2d");
   const $ = (id) => document.getElementById(id);
 
-  let cfg = null;        // 服务端当前生效的 counting
-  let line = null;       // 编辑中的 {a:[x,y], b:[x,y]}（源归一化）
+  function normalizeLang(raw) {
+    if (!raw || typeof raw !== "string") return null;
+    const v = raw.trim().toLowerCase();
+    if (v.startsWith("zh")) return "zh";
+    if (v.startsWith("en")) return "en";
+    return null;
+  }
+
+  function detectLang() {
+    const fromQuery = normalizeLang(params.get("lang"));
+    if (fromQuery) return fromQuery;
+    try {
+      const stored = normalizeLang(localStorage.getItem(LANG_STORAGE_KEY));
+      if (stored) return stored;
+    } catch (e) { /* storage unavailable */ }
+    const navLang = (navigator.language || (navigator.languages && navigator.languages[0]) || "");
+    return normalizeLang(navLang) === "zh" ? "zh" : "en";
+  }
+
+  let lang = detectLang();
+  const t = (key) => (I18N[lang] && I18N[lang][key]) || I18N.en[key];
+  const msgState = { msg: null, occMsg: null };
+
+  let cfg = null;        // Active counting config from server
+  let line = null;       // Editable {a:[x,y], b:[x,y]} in source-normalized coords
   let inSide = "positive";
   let dirty = false;
   let boxes = [];
   let pendingBoxes = null, frameUrl = null;
 
-  function setMsg(el, text, cls) { el.textContent = text; el.className = "msg " + (cls || ""); }
+  function renderMsg(id) {
+    const state = msgState[id];
+    const el = $(id);
+    if (!state) { el.textContent = ""; el.className = "msg"; return; }
+    let text = state.raw || "";
+    if (state.key) {
+      const entry = t(state.key);
+      text = typeof entry === "function" ? entry(state.arg) : (entry + (state.suffix || ""));
+    }
+    el.textContent = text;
+    el.className = "msg " + (state.cls || "");
+  }
+
+  function setMsg(el, textOrSpec, cls) {
+    const id = el.id;
+    if (typeof textOrSpec === "object" && textOrSpec !== null) {
+      msgState[id] = { ...textOrSpec, cls: cls || "" };
+    } else {
+      msgState[id] = { raw: String(textOrSpec || ""), cls: cls || "" };
+    }
+    renderMsg(id);
+  }
+
+  function applyLang(nextLang, persist) {
+    lang = nextLang === "zh" ? "zh" : "en";
+    document.documentElement.lang = lang;
+    document.title = t("title");
+    for (const el of document.querySelectorAll("[data-i18n]")) {
+      const key = el.getAttribute("data-i18n");
+      if (key && I18N[lang][key]) el.textContent = I18N[lang][key];
+    }
+    $("langToggle").textContent = t("langToggle");
+    if (persist) {
+      try { localStorage.setItem(LANG_STORAGE_KEY, lang); } catch (e) { /* ignore */ }
+    }
+    renderMsg("msg");
+    renderMsg("occMsg");
+    draw();
+  }
+
   function markDirty(v) { dirty = v; $("save").disabled = !v; }
 
   async function loadConfig() {
@@ -110,7 +230,7 @@
     draw();
   }
 
-  function sideOf(p) {   // 与 line_cross.cpp 同式；像素坐标正缩放不改变符号
+  function sideOf(p) {   // Matches line_cross.cpp; positive scaling preserves sign
     const dx = line.b[0] - line.a[0], dy = line.b[1] - line.a[1];
     return dx * (p[1] - line.a[1]) - dy * (p[0] - line.a[0]) > 0 ? "positive" : "negative";
   }
@@ -146,20 +266,20 @@
     c2d.lineWidth = lw + 2;
     c2d.beginPath(); c2d.moveTo(ax, ay); c2d.lineTo(bx, by); c2d.stroke();
     const r = Math.max(7, Math.round(W / 110));
-    for (const [x, y, t] of [[ax, ay, "A"], [bx, by, "B"]]) {
+    for (const [x, y, label] of [[ax, ay, "A"], [bx, by, "B"]]) {
       c2d.fillStyle = "#ffcf4d";
       c2d.beginPath(); c2d.arc(x, y, r, 0, Math.PI * 2); c2d.fill();
       c2d.fillStyle = "#15171a"; c2d.font = `700 ${r * 1.4}px sans-serif`;
-      c2d.textBaseline = "middle"; c2d.textAlign = "center"; c2d.fillText(t, x, y + 1);
+      c2d.textBaseline = "middle"; c2d.textAlign = "center"; c2d.fillText(label, x, y + 1);
       c2d.textAlign = "start";
     }
-    // 法向：正侧方向 = (-dy, dx)
+    // Normal vector: positive side direction = (-dy, dx)
     const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1;
     const nx = -dy / len, ny = dx / len, off = Math.max(64, W / 9);
     const mx = (ax + bx) / 2, my = (ay + by) / 2;
     const pos = [mx + nx * off, my + ny * off], neg = [mx - nx * off, my - ny * off];
     const inP = inSide === "positive" ? pos : neg, outP = inSide === "positive" ? neg : pos;
-    // 箭头：出侧 → 进侧
+    // Arrow: exit side -> entry side
     c2d.strokeStyle = "#4dd2ff"; c2d.fillStyle = "#4dd2ff"; c2d.lineWidth = lw + 1;
     const s0 = [mx + (outP[0] - mx) * 0.55, my + (outP[1] - my) * 0.55];
     const s1 = [mx + (inP[0] - mx) * 0.55, my + (inP[1] - my) * 0.55];
@@ -171,13 +291,13 @@
     c2d.lineTo(s1[0] - ux / ul * hs - uy / ul * hs * 0.6, s1[1] - uy / ul * hs + ux / ul * hs * 0.6);
     c2d.lineTo(s1[0] - ux / ul * hs + uy / ul * hs * 0.6, s1[1] - uy / ul * hs - ux / ul * hs * 0.6);
     c2d.closePath(); c2d.fill();
-    tag("进 IN", inP[0], inP[1], "#4dd2ff");
-    tag("出 OUT", outP[0], outP[1], "#ff9d4d");
+    tag(t("tagIn"), inP[0], inP[1], "#4dd2ff");
+    tag(t("tagOut"), outP[0], outP[1], "#ff9d4d");
     $("coords").textContent =
       `A (${line.a.map((v) => v.toFixed(3)).join(", ")}) → B (${line.b.map((v) => v.toFixed(3)).join(", ")}) · in_side ${inSide}`;
   }
 
-  // ---- 拖动：端点附近拖端点，否则从按下点拉一条新线
+  // ---- Dragging: move an endpoint when near it, otherwise draw a new line
   let drag = null;
   const clamp = (v) => Math.min(1, Math.max(0, v));
   function normPoint(e) {
@@ -205,15 +325,16 @@
     drag = null;
     const r = canvas.getBoundingClientRect();
     if (Math.hypot((line.a[0] - line.b[0]) * r.width, (line.a[1] - line.b[1]) * r.height) < 10) {
-      setMsg($("msg"), "线太短，请重新拖动 · Line too short, drag again", "err");
+      setMsg($("msg"), { key: "lineTooShort" }, "err");
       line = { a: [...cfg.line.a], b: [...cfg.line.b] };
       markDirty(inSide !== cfg.in_side);
     }
     draw();
   });
 
+  $("langToggle").onclick = () => applyLang(lang === "en" ? "zh" : "en", true);
   $("swap").onclick = () => { inSide = inSide === "positive" ? "negative" : "positive"; markDirty(true); draw(); };
-  $("reset").onclick = () => loadConfig().then(() => setMsg($("msg"), "已恢复为当前生效配置 · Reverted", ""));
+  $("reset").onclick = () => loadConfig().then(() => setMsg($("msg"), { key: "reverted" }, ""));
   $("save").onclick = async () => {
     const body = { ...cfg, line: { a: line.a, b: line.b }, in_side: inSide };
     $("save").disabled = true;
@@ -224,24 +345,24 @@
       if (!r.ok) throw new Error(js.error || ("HTTP " + r.status));
       cfg = js;
       markDirty(false);
-      setMsg($("msg"), "已保存并生效，重启后保留 · Saved, applied, kept across restarts", "ok");
+      setMsg($("msg"), { key: "saved" }, "ok");
     } catch (e) {
       $("save").disabled = false;
-      setMsg($("msg"), "保存失败 · Save failed: " + (e.message || e), "err");
+      setMsg($("msg"), { key: "saveFailed", suffix: String(e.message || e) }, "err");
     }
   };
   $("occSet").onclick = async () => {
     const n = Number($("occInput").value);
-    if (!Number.isInteger(n) || n < 0) return setMsg($("occMsg"), "请输入 ≥ 0 的整数 · Enter an integer ≥ 0", "err");
+    if (!Number.isInteger(n) || n < 0) return setMsg($("occMsg"), { key: "invalidInt" }, "err");
     try {
       const r = await fetch("/occupancy" + q, { method: "POST", body: JSON.stringify({ occupancy: n }),
         headers: { "Content-Type": "application/json" } });
       const js = await r.json();
       if (!r.ok) throw new Error(js.error || ("HTTP " + r.status));
-      setMsg($("occMsg"), `已设为 ${n} · Set to ${n}`, "ok");
+      setMsg($("occMsg"), { key: "setOk", arg: n }, "ok");
       refreshCounts();
     } catch (e) {
-      setMsg($("occMsg"), "设置失败 · Failed: " + (e.message || e), "err");
+      setMsg($("occMsg"), { key: "setFailed", suffix: String(e.message || e) }, "err");
     }
   };
 
@@ -255,7 +376,7 @@
     if (!occInit) { $("occInput").value = js.occupancy; occInit = true; }
   }
 
-  // 帧与框同源：先取 /preview.jpg（X-Frame-Seq），再取该帧的 /preview.json?seq=
+  // Frame and boxes stay synchronized: fetch /preview.jpg (X-Frame-Seq), then /preview.json?seq=
   let busy = false;
   async function tick() {
     if (busy) return;
@@ -271,10 +392,11 @@
         if (prev) URL.revokeObjectURL(prev);
       }
       await refreshCounts();
-    } catch (e) { /* 保留上一帧 */ } finally { busy = false; }
+    } catch (e) { /* keep previous frame */ } finally { busy = false; }
   }
   img.addEventListener("load", () => { if (pendingBoxes) { boxes = pendingBoxes; pendingBoxes = null; } draw(); });
   window.addEventListener("beforeunload", (e) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+  applyLang(lang, false);
   loadConfig().catch((e) => setMsg($("msg"), String(e.message || e), "err"));
   tick();
   setInterval(tick, 1100);
