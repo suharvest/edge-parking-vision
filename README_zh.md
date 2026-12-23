@@ -126,9 +126,16 @@
 ### 3. 车牌识别与道闸门禁联动 (`plate`)
 
 - **业务场景**：通道无人值守道闸、内部车辆白名单放行、停车审计。
-- **两阶段端侧架构**：
-  - **第一阶段（检测）**：`plate_det_yolox_tiny_640`（低算力端如 SG2002 采用 416²）。
-  - **第二阶段（识别）**：`plate_rec_cn_96x32` PlateRecNet 纯卷积 CTC 网络，识别 66 种汉字（省份简称）、英文字母、数字及新能源绿牌专属标识。
+- **两阶段端侧架构**（支持 **`region: "cn"`** 默认中国大陆制式与 **`region: "global"`** 北美/全球拉丁单双行制式切换）：
+  - **第一阶段（检测）**：Apache-2.0 `plate_det_yolox_tiny_640`（CN）或 `plate_det_yolox_tiny_global_640`（基于 CCPD MIT + Open Images V7 CC BY 2.0/4.0 bbox 微调，完全沿用 `[1,3,640,640] -> [1,8400,6]` 契约）。
+  - **第二阶段（识别）**：
+    - `region: "cn"`：`plate_rec_cn_96x32` PlateRecNet 纯卷积 CTC 网络（66 类）。
+    - `region: "global"`：MIT `fast-plate-ocr` CCT v2（`slot_argmax`、`ctc_layout: "tc"`、`pad_char: "_"`、`prob_output: true`、`input_hw: [64, 128]`、`expand: 0.04`）——2026-12-23 已获 owner 拍板先交付（完整保留 `#97/#99/#104/#108/#109` 三层溯源），默认选型为 **Jetson Orin SM87 `cct_s_v2_global`**（TRT 10.3 FP16）与 **RK3588 / RK3576 `cct_xs_v2_global`**（RKNN 2.3.2 NPU FP16，禁用 SDPA 融合）。
+- **已发布全球默认模型包（2026-12-23，`owner_approved`）**：
+  - **Jetson Orin SM87 (`cct_s_v2`)**：`https://sensecraft-statics.seeed.cc/solution-app/nrd-artifacts/20261223/plate_global_jetson_orin_sm87_s-afb37ea316b2.tar.gz`（`12,406,335` 字节，SHA256 `afb37ea316b297a1790dafd72bf61f349840261f05ebe6e454223a6f1b077aba`）
+  - **RK3588 (`cct_xs_v2`)**：`https://sensecraft-statics.seeed.cc/solution-app/nrd-artifacts/20261223/plate_global_rk3588_xs-ec6d76fc14c1.tar.gz`（`5,919,598` 字节，SHA256 `ec6d76fc14c19075cc661c8c71533c9e2101662e83fae8503d016856c2f3e1ab`）
+  - **RK3576 (`cct_xs_v2`)**：`https://sensecraft-statics.seeed.cc/solution-app/nrd-artifacts/20261223/plate_global_rk3576_xs-21cfb6e88764.tar.gz`（`6,252,086` 字节，SHA256 `21cfb6e887642bcc24cd3b2ec134e7f8a117cf07008dadf2b9bead1226ce05e2`）
+  - *部署注意事项*：Stage 2 走主加速器（`trt`/`rknn`）时 `stage2.backend` 须留空（`""` 或省略，仅 CPU 回退才填 `"cpu"`）；RK3588 宿主机需显式挂载 `librknnrt.so.2.3.2` 与 `librga.so.2` 以避免旧版 `2.3.0` 软链冲突。
 - **核心算法亮点**：
   - **轴对齐上下文裁切重训（`axisctx`）**：针对边缘端运行时检测框抖动特性注入扰动训练，使新能源绿牌实测整牌识别率高达 **80.5%**，发布置信度达 **91.7%**。
   - **多帧滑窗投票机制**：7 帧滑窗结合置信度门控（Gate），彻底规避运动模糊与反光造成的偶发识别错误。
