@@ -36,6 +36,15 @@
       "bytes": 20167160,
       "sha256": "d1bc8539fe225cfa04e9082d105a8f7f9a4f8bff6fb777a6468ba3937dab54cd",
       "usage": "NRD-3 车牌检测 416²（SG2002/reCamera 等低算力平台）"
+    },
+    {
+      "name": "plate_det_global640",
+      "file": "models/plate_det_yolox_tiny_global_640.onnx",
+      "input_shape": [1, 3, 640, 640],
+      "output_shape": [1, 8400, 6],
+      "bytes": 20167160,
+      "sha256": "db2bf374741456233ed50d31170a9ee2ab78a5c21c4f04817fedcfc10fa17b5d",
+      "usage": "全球/北美 + 中国双模车牌检测 640²（Jetson Orin FP16 / RK3588 & RK3576 INT8）"
     }
   ],
   "framework": "YOLOX",
@@ -56,6 +65,19 @@
     "train_data": "CCPD2019 ccpd_base 5 万张 + CCPD2020 ccpd_green；val = CCPD2019 5% + ccpd2020 val",
     "best_ap": "80.02（train_log.txt 原始行：'the best AP is 80.02'）",
     "ap50": "0.990（train_log.txt 原始行：'AP @[ IoU=0.50 ... ] = 0.990'）"
+  },
+  "plate_det_global": {
+    "model": "yolox_tiny_plate_global",
+    "num_classes": 1,
+    "classes": ["plate"],
+    "warm_start": "plate_det_yolox_tiny_640 best_ckpt.pth (Apache-2.0, CCPD 40ep)",
+    "train_rig": "Google Colab Tesla T4 (CUDA 13.0, PyTorch 2.14.1+cu130, FP16, batch=32, 14 epochs, no_aug=4)",
+    "train_data": "Open Images V7 Vehicle registration plate (/m/01jfm_) train 5,315 imgs / 7,572 boxes (CC BY 2.0/4.0, train-only) + CCPD replay 6,000 imgs (4,000 blue + 2,000 green, MIT, train-only); val = 710 Open Images V7 val (932 boxes) + 900 CCPD val",
+    "best_ap": "71.02（train.log 原始行：'Training of experiment is done and the best AP is 71.02'）",
+    "ap50_combined_val": "0.946",
+    "ap75_combined_val": "0.832",
+    "oid_test200_ap50": "0.8843 (recall@0.25 = 0.8598 vs old CN 0.2177)",
+    "ccpd_val400_ap50": "1.000 (recall@0.25 = 1.000, 200 blue + 200 green, zero CN regression)"
   },
   "repo_commit": "（本仓库尚无 commit；全部文件为工作区新文件）",
   "input_name": "images",
