@@ -88,6 +88,10 @@
       "rk3588": "cct_xs_v2_global (RKNN 2.3.2 FP16 NPU, SDPA fusion disabled)",
       "rk3576": "cct_xs_v2_global (RKNN 2.3.2 FP16 NPU, SDPA fusion disabled)"
     },
+    "alternative_selection": {
+      "rk3588": "cct_s_v2_global (RKNN 2.3.2 FP16 NPU, SDPA fusion disabled; high-accuracy alternative)",
+      "rk3576": "cct_s_v2_global (RKNN 2.3.2 FP16 NPU, SDPA fusion disabled; high-accuracy alternative)"
+    },
     "runtime_notes": {
       "stage2_backend": "Set stage2.backend to \"\" (empty/omitted) when Stage 2 runs on the primary accelerator (trt or rknn); set \"cpu\" only for ORT CPU fallback.",
       "rk3588_host_mounts": "Explicitly bind-mount host librknnrt.so.2.3.2 to /opt/vb/host-libs/librknnrt.so and host librga.so.2 to /opt/vb/host-libs/librga.so (avoid stale /usr/lib/librknnrt.so -> 2.3.0 symlinks)."
@@ -95,6 +99,7 @@
     "cdn_bundles": [
       {
         "platform": "jetson_orin_sm87",
+        "role": "default",
         "file": "plate_global_jetson_orin_sm87_s-afb37ea316b2.tar.gz",
         "url": "https://sensecraft-statics.seeed.cc/solution-app/nrd-artifacts/20261223/plate_global_jetson_orin_sm87_s-afb37ea316b2.tar.gz",
         "bytes": 12406335,
@@ -106,6 +111,7 @@
       },
       {
         "platform": "rk3588",
+        "role": "default",
         "file": "plate_global_rk3588_xs-ec6d76fc14c1.tar.gz",
         "url": "https://sensecraft-statics.seeed.cc/solution-app/nrd-artifacts/20261223/plate_global_rk3588_xs-ec6d76fc14c1.tar.gz",
         "bytes": 5919598,
@@ -117,6 +123,7 @@
       },
       {
         "platform": "rk3576",
+        "role": "default",
         "file": "plate_global_rk3576_xs-21cfb6e88764.tar.gz",
         "url": "https://sensecraft-statics.seeed.cc/solution-app/nrd-artifacts/20261223/plate_global_rk3576_xs-21cfb6e88764.tar.gz",
         "bytes": 6252086,
@@ -124,6 +131,32 @@
         "contents": [
           {"file": "plate_det_yolox_tiny_global_640.rk3576.int8.rknn", "bytes": 9446350, "sha256": "4fbb75cdef2597b82e50426843639cfe07e468d76ddd19215dfdb92a7ef6a4f1"},
           {"file": "cct_xs_v2_global.rk3576.fp16.rknn", "bytes": 3397424, "sha256": "5de5213a32b62551310e9545bb818b05f70c995f60b75c4912c47e5f836bd9c1"}
+        ]
+      }
+    ],
+    "alternative_cdn_bundles": [
+      {
+        "platform": "rk3588",
+        "role": "alternative_high_accuracy",
+        "file": "plate_global_rk3588_s-52fef7674ed2.tar.gz",
+        "url": "https://sensecraft-statics.seeed.cc/solution-app/nrd-artifacts/20261223/plate_global_rk3588_s-52fef7674ed2.tar.gz",
+        "bytes": 6683297,
+        "sha256": "52fef7674ed27e0569ad920ee957f6d81afb3d660bd0472f722be53d22a8ce4c",
+        "contents": [
+          {"file": "plate_det_yolox_tiny_global_640.rk3588.int8.rknn", "bytes": 6614414, "sha256": "86c78eed31d8462f5fcf09ee5d6d51a190be1e9685f539e3e8d3d85bfc23758f"},
+          {"file": "cct_s_v2_global.rk3588.fp16.rknn", "bytes": 4002224, "sha256": "ac069cfa019217878b1ce3b5185d4a5c3a001a1344642c4fdab3fa808db3777"}
+        ]
+      },
+      {
+        "platform": "rk3576",
+        "role": "alternative_high_accuracy",
+        "file": "plate_global_rk3576_s-1fd483402665.tar.gz",
+        "url": "https://sensecraft-statics.seeed.cc/solution-app/nrd-artifacts/20261223/plate_global_rk3576_s-1fd483402665.tar.gz",
+        "bytes": 7052651,
+        "sha256": "1fd4834026654ccfeca98bab14f0859910bf77ab97c417b6e29e77ed4bded166",
+        "contents": [
+          {"file": "plate_det_yolox_tiny_global_640.rk3576.int8.rknn", "bytes": 9446350, "sha256": "4fbb75cdef2597b82e50426843639cfe07e468d76ddd19215dfdb92a7ef6a4f1"},
+          {"file": "cct_s_v2_global.rk3576.fp16.rknn", "bytes": 4976304, "sha256": "0238c45137a70e83bc3faa2debbc1b6c9eaa6695e9b164caeaf8210d1ad7af38"}
         ]
       }
     ]

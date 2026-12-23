@@ -131,10 +131,14 @@
   - **第二阶段（识别）**：
     - `region: "cn"`：`plate_rec_cn_96x32` PlateRecNet 纯卷积 CTC 网络（66 类）。
     - `region: "global"`：MIT `fast-plate-ocr` CCT v2（`slot_argmax`、`ctc_layout: "tc"`、`pad_char: "_"`、`prob_output: true`、`input_hw: [64, 128]`、`expand: 0.04`）——2026-12-23 已获 owner 拍板先交付（完整保留 `#97/#99/#104/#108/#109` 三层溯源），默认选型为 **Jetson Orin SM87 `cct_s_v2_global`**（TRT 10.3 FP16）与 **RK3588 / RK3576 `cct_xs_v2_global`**（RKNN 2.3.2 NPU FP16，禁用 SDPA 融合）。
-- **已发布全球默认模型包（2026-12-23，`owner_approved`）**：
-  - **Jetson Orin SM87 (`cct_s_v2`)**：`https://sensecraft-statics.seeed.cc/solution-app/nrd-artifacts/20261223/plate_global_jetson_orin_sm87_s-afb37ea316b2.tar.gz`（`12,406,335` 字节，SHA256 `afb37ea316b297a1790dafd72bf61f349840261f05ebe6e454223a6f1b077aba`）
-  - **RK3588 (`cct_xs_v2`)**：`https://sensecraft-statics.seeed.cc/solution-app/nrd-artifacts/20261223/plate_global_rk3588_xs-ec6d76fc14c1.tar.gz`（`5,919,598` 字节，SHA256 `ec6d76fc14c19075cc661c8c71533c9e2101662e83fae8503d016856c2f3e1ab`）
-  - **RK3576 (`cct_xs_v2`)**：`https://sensecraft-statics.seeed.cc/solution-app/nrd-artifacts/20261223/plate_global_rk3576_xs-21cfb6e88764.tar.gz`（`6,252,086` 字节，SHA256 `21cfb6e887642bcc24cd3b2ec134e7f8a117cf07008dadf2b9bead1226ce05e2`）
+- **已发布全球模型包（2026-12-23，`owner_approved`）**：
+  - **默认模型包**（Jetson 默认 `cct_s_v2`，RK 默认 `cct_xs_v2`）：
+    - **Jetson Orin SM87 (`cct_s_v2`，默认)**：`https://sensecraft-statics.seeed.cc/solution-app/nrd-artifacts/20261223/plate_global_jetson_orin_sm87_s-afb37ea316b2.tar.gz`（`12,406,335` 字节，SHA256 `afb37ea316b297a1790dafd72bf61f349840261f05ebe6e454223a6f1b077aba`）
+    - **RK3588 (`cct_xs_v2`，默认)**：`https://sensecraft-statics.seeed.cc/solution-app/nrd-artifacts/20261223/plate_global_rk3588_xs-ec6d76fc14c1.tar.gz`（`5,919,598` 字节，SHA256 `ec6d76fc14c19075cc661c8c71533c9e2101662e83fae8503d016856c2f3e1ab`）
+    - **RK3576 (`cct_xs_v2`，默认)**：`https://sensecraft-statics.seeed.cc/solution-app/nrd-artifacts/20261223/plate_global_rk3576_xs-21cfb6e88764.tar.gz`（`6,252,086` 字节，SHA256 `21cfb6e887642bcc24cd3b2ec134e7f8a117cf07008dadf2b9bead1226ce05e2`）
+  - **高精度备选模型包**（RK `cct_s_v2`，按需选用）：
+    - **RK3588 (`cct_s_v2`，高精度备选)**：`https://sensecraft-statics.seeed.cc/solution-app/nrd-artifacts/20261223/plate_global_rk3588_s-52fef7674ed2.tar.gz`（`6,683,297` 字节，SHA256 `52fef7674ed27e0569ad920ee957f6d81afb3d660bd0472f722be53d22a8ce4c`）
+    - **RK3576 (`cct_s_v2`，高精度备选)**：`https://sensecraft-statics.seeed.cc/solution-app/nrd-artifacts/20261223/plate_global_rk3576_s-1fd483402665.tar.gz`（`7,052,651` 字节，SHA256 `1fd4834026654ccfeca98bab14f0859910bf77ab97c417b6e29e77ed4bded166`）
   - *部署注意事项*：Stage 2 走主加速器（`trt`/`rknn`）时 `stage2.backend` 须留空（`""` 或省略，仅 CPU 回退才填 `"cpu"`）；RK3588 宿主机需显式挂载 `librknnrt.so.2.3.2` 与 `librga.so.2` 以避免旧版 `2.3.0` 软链冲突。
 - **核心算法亮点**：
   - **轴对齐上下文裁切重训（`axisctx`）**：针对边缘端运行时检测框抖动特性注入扰动训练，使新能源绿牌实测整牌识别率高达 **80.5%**，发布置信度达 **91.7%**。

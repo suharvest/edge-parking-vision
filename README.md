@@ -132,9 +132,13 @@ The repository unifies three practical parking scenarios via configurable preset
     - `region: "cn"`: `plate_rec_cn_96x32` PlateRecNet CNN-CTC network (66 classes).
     - `region: "global"`: MIT `fast-plate-ocr` CCT v2 (`slot_argmax`, `ctc_layout: "tc"`, `pad_char: "_"`, `prob_output: true`, `input_hw: [64, 128]`, `expand: 0.04`) — owner-approved defaults: **`cct_s_v2_global`** on Jetson Orin SM87 (TRT 10.3 FP16) and **`cct_xs_v2_global`** on RK3588 / RK3576 (RKNN 2.3.2 FP16 NPU with SDPA fusion disabled).
 - **Published Global Model Bundles (2026-12-23, `owner_approved`)**:
-  - **Jetson Orin SM87 (`cct_s_v2`)**: `https://sensecraft-statics.seeed.cc/solution-app/nrd-artifacts/20261223/plate_global_jetson_orin_sm87_s-afb37ea316b2.tar.gz` (`12,406,335` bytes, SHA256 `afb37ea316b297a1790dafd72bf61f349840261f05ebe6e454223a6f1b077aba`)
-  - **RK3588 (`cct_xs_v2`)**: `https://sensecraft-statics.seeed.cc/solution-app/nrd-artifacts/20261223/plate_global_rk3588_xs-ec6d76fc14c1.tar.gz` (`5,919,598` bytes, SHA256 `ec6d76fc14c19075cc661c8c71533c9e2101662e83fae8503d016856c2f3e1ab`)
-  - **RK3576 (`cct_xs_v2`)**: `https://sensecraft-statics.seeed.cc/solution-app/nrd-artifacts/20261223/plate_global_rk3576_xs-21cfb6e88764.tar.gz` (`6,252,086` bytes, SHA256 `21cfb6e887642bcc24cd3b2ec134e7f8a117cf07008dadf2b9bead1226ce05e2`)
+  - **Default bundles** (Jetson `cct_s_v2`, RK `cct_xs_v2`):
+    - **Jetson Orin SM87 (`cct_s_v2`, default)**: `https://sensecraft-statics.seeed.cc/solution-app/nrd-artifacts/20261223/plate_global_jetson_orin_sm87_s-afb37ea316b2.tar.gz` (`12,406,335` bytes, SHA256 `afb37ea316b297a1790dafd72bf61f349840261f05ebe6e454223a6f1b077aba`)
+    - **RK3588 (`cct_xs_v2`, default)**: `https://sensecraft-statics.seeed.cc/solution-app/nrd-artifacts/20261223/plate_global_rk3588_xs-ec6d76fc14c1.tar.gz` (`5,919,598` bytes, SHA256 `ec6d76fc14c19075cc661c8c71533c9e2101662e83fae8503d016856c2f3e1ab`)
+    - **RK3576 (`cct_xs_v2`, default)**: `https://sensecraft-statics.seeed.cc/solution-app/nrd-artifacts/20261223/plate_global_rk3576_xs-21cfb6e88764.tar.gz` (`6,252,086` bytes, SHA256 `21cfb6e887642bcc24cd3b2ec134e7f8a117cf07008dadf2b9bead1226ce05e2`)
+  - **High-accuracy alternative bundles** (RK `cct_s_v2`, opt-in):
+    - **RK3588 (`cct_s_v2`, alternative)**: `https://sensecraft-statics.seeed.cc/solution-app/nrd-artifacts/20261223/plate_global_rk3588_s-52fef7674ed2.tar.gz` (`6,683,297` bytes, SHA256 `52fef7674ed27e0569ad920ee957f6d81afb3d660bd0472f722be53d22a8ce4c`)
+    - **RK3576 (`cct_s_v2`, alternative)**: `https://sensecraft-statics.seeed.cc/solution-app/nrd-artifacts/20261223/plate_global_rk3576_s-1fd483402665.tar.gz` (`7,052,651` bytes, SHA256 `1fd4834026654ccfeca98bab14f0859910bf77ab97c417b6e29e77ed4bded166`)
   - *Runtime deployment notes*: Keep `stage2.backend` empty (`""` or omitted) when Stage 2 runs on the primary accelerator (`trt`/`rknn`; use `"cpu"` only for ORT CPU fallback). On RK3588 hosts, explicitly bind-mount `librknnrt.so.2.3.2` and `librga.so.2` to avoid stale `2.3.0` symlinks.
 - **Key Innovations & Stability**:
   - **Axis-Context Crop Training (`axisctx`)**: Models are trained on jittered detection crops matching real runtime inference characteristics, boosting whole-plate accuracy to **80.5%** on challenging green NEV plates and achieving **91.7%** publication precision.
