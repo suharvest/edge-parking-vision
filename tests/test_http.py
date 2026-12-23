@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import time
+import types
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -124,6 +125,26 @@ def test_preview_json_maps_boxes_to_source_norm(app):
     status, js = _req(app, "GET", "/preview.json?stream=gate-a")
     assert status == 200
     assert js["detections"][0]["box"] == [0.4, 0.4, 0.6, 0.6]
+
+
+def test_preview_json_drops_classes_not_counted(app):
+    from vision_base.letterbox import fit
+    ctx = list(app._streams.values())[0]
+    app.classes = (2, 7)
+
+    def det(class_id, track_id):
+        return types.SimpleNamespace(cx=0.5, cy=0.5, w=0.2, h=0.2, score=0.9,
+                                     class_id=class_id, track_id=track_id)
+
+    class R:
+        stream_id, seq, wall_ms, inference_ms = "gate-a", 4, 1234.0, 5.5
+        geom = fit(416, 416, 416, 416, "top_left")
+        detections = [det(2, 1), det(0, 2), det(3, 3), det(7, 4)]
+
+    ctx.state["last"] = R()
+    status, js = _req(app, "GET", "/preview.json?stream=gate-a")
+    assert status == 200
+    assert [(d["track_id"], d["class_id"]) for d in js["detections"]] == [(1, 2), (4, 7)]
 
 
 def test_preview_jpg_rate_limited(app):
