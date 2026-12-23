@@ -26,7 +26,8 @@
       "items": {"type": "string", "pattern": "^[a-z0-9-]{1,32}$"},
       "description": "只对这些 camera_id 的 plate 事件做白名单匹配"
     },
-    "gate_id": {"type": "string", "pattern": "^[a-z0-9-]{1,32}$", "description": "作为 gate 事件的 camera_id（如 gate-a-barrier）"}
+    "gate_id": {"type": "string", "pattern": "^[a-z0-9-]{1,32}$", "description": "作为 gate 事件的 camera_id（如 gate-a-barrier）"},
+    "region":  {"enum": ["cn", "global"], "description": "可选，默认 cn；用于白名单与车牌事件制式校验"}
   },
   "additionalProperties": false,
   "$defs": {

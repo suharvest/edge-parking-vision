@@ -260,3 +260,63 @@ def test_parking_app_default_publisher_connect_failure_closes_thread_and_client(
     assert app.tx is None
     assert len(clients) == 1 and clients[0].closed == 1
     assert not [t for t in threading.enumerate() if t not in before and t.name == "spool-publisher"]
+
+
+def test_global_region_analyzers_and_event_emission(tmp_path):
+    import validate_payload
+    h = PlateHooks()
+    h.tx = RecordingPublisher()
+    h.configure({
+        "site_id": "us-lot",
+        "state_dir": str(tmp_path),
+        "mqtt": {"host": "localhost"},
+        "plate": {
+            "region": "global",
+            "snapshot_dir": str(tmp_path / "snapshots"),
+            "snapshot_base_url": "http://camera:8080",
+            "stage2": {
+                "model_path": "/models/cct_s_v2_global.onnx",
+                "input_hw": [64, 128],
+                "classes": [0],
+                "expand": 0.04,
+                "max_per_track": 7,
+                "color": "rgb",
+                "scale": 0.0039215686,
+                "backend": "",
+            },
+        },
+    }, "dev-us")
+
+    analyzers = h.analyzers(None)
+    assert [a["name"] for a in analyzers] == ["stage2", "text_vote"]
+    s2 = analyzers[0]["config"]
+    assert s2["decoder"] == "slot_argmax"
+    assert s2["ctc_layout"] == "tc"
+    assert s2["pad_char"] == "_"
+    assert s2["prob_output"] is True
+    assert s2["charset"][0] == "0" and s2["charset"][-1] == "_" and len(s2["charset"]) == 37
+
+    ctx = FakeStreamContext("gate-us")
+    ctx.request_snapshot = lambda **_: ({"w": 1920, "h": 1080}, b"jpeg-us")
+    h.on_stream_added(ctx)
+    for raw_plate, expected_norm in (("7AA8822", "7AA8822"), ("GOOD-111", "GOOD111")):
+        h.on_event(ctx, make_event(
+            type="text_read", analyzer="text_vote", seq=1, wall_ms=1000, track_id=4,
+            fields={"text": raw_plate, "min_char_conf": 0.99, "votes": 5, "frames": 7,
+                    "bbox": [0.1, 0.2, 0.3, 0.4]},
+        ))
+        body = h.tx.records[-1]["body"]
+        assert body["region"] == "global"
+        assert body["plate_type"] == "global_latin"
+        assert body["plate_normalized"] == expected_norm
+        envelope = {
+            "schema": "parking.plate/1",
+            "event_id": "00000000-0000-4000-8000-000000000099",
+            "site_id": "us-lot",
+            "camera_id": "gate-us",
+            "ts": 1000,
+            "seq": 0,
+            "replayed": False,
+            **body,
+        }
+        assert validate_payload.validate("plate-event", envelope) == []

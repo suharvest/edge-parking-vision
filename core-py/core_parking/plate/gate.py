@@ -129,6 +129,7 @@ class GateConfig:
     min_interval_s: float
     subscribe_cameras: tuple[str, ...]
     gate_id: str
+    region: str = "cn"
 
 
 class GateController:
@@ -162,18 +163,20 @@ class GateController:
             if callable(reset):
                 reset()
         self._validate_config(config)
+        region = str(config.get("region", "cn"))
         new_config = GateConfig(
             site_id=str(config["site_id"]), device_id=str(config["device_id"]),
             whitelist_path=str(config["whitelist_path"]), pulse_ms=int(config["pulse_ms"]),
             min_interval_s=float(config["min_interval_s"]),
-            subscribe_cameras=tuple(config["subscribe_cameras"]), gate_id=str(config["gate_id"]))
+            subscribe_cameras=tuple(config["subscribe_cameras"]), gate_id=str(config["gate_id"]),
+            region=region)
         new_output = self.output or GpiodGateOutput(str(config["do_line"]))
         try:
             reset = getattr(new_output, "reset", None)
             if callable(reset):
                 reset()
             path = Path(new_config.whitelist_path)
-            new_whitelist = Whitelist.from_csv(path.read_text(encoding="utf-8"))
+            new_whitelist = Whitelist.from_csv(path.read_text(encoding="utf-8"), region=region)
             new_seq = SeqAllocator(Path(config.get("state_dir", "state")) / "gate")
         except Exception:
             cleanup = getattr(new_output, "close", None) or getattr(new_output, "reset", None)
@@ -219,13 +222,16 @@ class GateController:
         required = {"site_id", "device_id", "whitelist_path", "state_dir", "do_line",
                     "pulse_ms", "min_interval_s", "subscribe_cameras", "gate_id",
                     "mqtt", "http"}
+        optional = {"region"}
         if not isinstance(config, dict):
             raise ValueError("gate config must be an object")
         missing = required - set(config)
         if missing:
             raise ValueError(f"missing gate config: {sorted(missing)}")
-        if set(config) - required:
+        if set(config) - (required | optional):
             raise ValueError("unknown gate config fields")
+        if "region" in config and config["region"] not in ("cn", "global"):
+            raise ValueError("region must be 'cn' or 'global'")
         if not isinstance(config["state_dir"], str) or not config["state_dir"]:
             raise ValueError("state_dir must be a non-empty string")
         if not isinstance(config["whitelist_path"], str) or not config["whitelist_path"]:
@@ -333,7 +339,8 @@ class GateController:
         required = {"schema", "event_id", "site_id", "camera_id", "ts", "seq", "replayed",
                     "plate", "plate_normalized", "region", "plate_type", "confidence",
                     "votes", "frames", "bbox", "track_id", "snapshot"}
-        if set(ev) != required or ev["plate_type"] not in ("cn_blue", "cn_green"):
+        allowed_types = ("cn_blue", "cn_green") if c.region == "cn" else ("global_latin",)
+        if set(ev) != required or ev["plate_type"] not in allowed_types:
             return None
         snapshot = ev["snapshot"]
         if snapshot is not None:
@@ -345,7 +352,7 @@ class GateController:
                 return None
         if not isinstance(ev.get("plate"), str) or not ev["plate"]:
             return None
-        if not isinstance(ev.get("region"), str) or ev.get("region") != "cn":
+        if not isinstance(ev.get("region"), str) or ev.get("region") != c.region:
             return None
         if not isinstance(ev.get("plate_normalized"), str) or not ev["plate_normalized"]:
             return None
@@ -373,7 +380,7 @@ class GateController:
         if age > 3000 or age < 0:
             return None
         self._remember_event(canonical_id)
-        entry = self.whitelist.match(str(ev.get("plate_normalized", ev.get("plate", ""))), "cn")
+        entry = self.whitelist.match(str(ev.get("plate_normalized", ev.get("plate", ""))), c.region)
         if entry is None:
             return None
         now = float(self.clock())
@@ -507,7 +514,7 @@ class GateHttp:
                         raise ValueError("CSV body is empty or too large")
                     raw = self.rfile.read(n)
                     text = raw.decode("utf-8-sig")
-                    parsed = Whitelist.from_csv(text)
+                    parsed = Whitelist.from_csv(text, region=controller.config.region)
                     path = Path(controller.config.whitelist_path)
                     tmp = path.with_suffix(path.suffix + ".tmp")
                     tmp.write_text(text, encoding="utf-8")

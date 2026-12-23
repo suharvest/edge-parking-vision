@@ -61,3 +61,41 @@ def test_accept_pattern_shape():
     for pattern in cs.accept_patterns("cn"):
         for seg in pattern:
             assert set(seg) == {"set", "min", "max"} and seg["min"] <= seg["max"]
+
+
+def test_charset_global():
+    table = cs.charset("global")
+    assert len(table) == 37
+    assert table[0] == "0"
+    assert table[-1] == "_"
+    assert "O" in table and "I" in table
+    assert len(set(table)) == 37
+
+
+def test_normalize_global_preserves_o_and_i():
+    assert cs.normalize(" 7aa-8822 ", "global") == "7AA8822"
+    assert cs.normalize("GOOD-111___", "global") == "GOOD111"
+    assert cs.normalize("G00D 111", "global") == "G00D111"
+    assert cs.normalize("io·01", "global") == "IO01"
+    # CN still maps O->0 and I->1 (zero regression)
+    assert cs.normalize("京A1I34O", "cn") == "京A11340"
+
+
+def test_plate_type_and_accept_patterns_global():
+    patterns = cs.accept_patterns("global")
+    cases = [
+        ("7AA8822", True),
+        ("8XYZ999", True),
+        ("GOOD111", True),
+        ("AB", True),
+        ("A123456789", True),
+        ("A", False),
+        ("A1234567890", False),
+        ("7AA-8822", False),
+        ("粤B12345", False),
+        ("", False),
+    ]
+    for text, expect in cases:
+        assert bool(cs.GLOBAL_RE.fullmatch(text)) == expect
+        assert cs.match_patterns(text, patterns) == expect
+        assert (cs.plate_type(text, "global") == "global_latin") == expect

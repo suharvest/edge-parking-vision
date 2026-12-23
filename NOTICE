@@ -33,6 +33,10 @@ Copyright 2026 Seeed Studio
   训练脚本（training/）读取用户自备的 CCPD 数据，CCPD 原图不在本仓库中。
   裁切图含真实车牌，内容与 CCPD 公开数据集一致。
 
+- Open Images Dataset V7（`Vehicle registration plate`, MID `/m/01jfm_`）。
+  仅用于 `plate_det_yolox_tiny_global_640` 边界框训练与验证，本仓库不分发原图。
+  边界框标注许可 CC BY 4.0（Google LLC）；原图许可 CC BY 2.0（归各 Flickr 作者）。
+
 - COCO 2017（COCO Consortium）。标注 CC BY 4.0，图片版权归各 Flickr 作者。
   车辆检测基线 `yolox_tiny_coco` 的预训练权重来自 COCO 训练；本仓库不含 COCO 图片，也不含权重文件。
 
@@ -42,6 +46,14 @@ Copyright 2026 Seeed Studio
   训练/导出脚本调用 YOLOX 代码；预训练权重 yolox_tiny.pth（release 0.1.1rc0，
   sha256 9de513de589ac98bb92d3bca53b5af7b9acfa9b0bacb831f7999d0f7afaee8f0）
   由用户从上游 release 下载，不在本仓库中。MODEL-CARD.json 记录版本与 sha256。
+- `fast-plate-ocr`（https://github.com/ankandrew/fast-plate-ocr，release `arg-plates`）：
+  Stage 2 全球 OCR 架构与预训练权重 `cct_xs_v2_global.onnx`（sha256
+  `8031afb5fdc6b4d80462c9d542f1284ebd2cfddf5dbacd62609848d7e2855f44`）/
+  `cct_s_v2_global.onnx`（sha256
+  `384bbbd2cea3ef54761d3df70822ef3a349ee1a112aeafddbe0e3ba06bc6e47b`）按作者在
+  GitHub issues `#97/#99/#104/#108/#109` 的声明采用 MIT License（代码、权重与
+  私有训练数据三层分离，2026-12-23 已获 owner 批准先交付，详见 `LICENSES.md`）。
+  明确排除 `open-image-models`（GPL-3.0 `yolov9` 派生权重）。
 - 本仓库不含 ONNX / RKNN / TensorRT / HEF 模型文件，models/ 下仅有注册表与 SHA256SUMS。
 - rknn-toolkit2、TensorRT/CUDA、HailoRT 为转换机或宿主机组件，不随本仓库分发，
   见 LICENSES.md。

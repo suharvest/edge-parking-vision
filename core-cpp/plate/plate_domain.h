@@ -32,10 +32,13 @@ struct Config {
   std::string camera_id;
   std::string seq_state_dir;
   double dedup_s = 30.0;
+  std::string region = "cn";
 };
 
 std::string normalize_cn(const std::string& text);
 std::optional<std::string> plate_type_cn(const std::string& normalized);
+std::string normalize_global(const std::string& text);
+std::optional<std::string> plate_type_global(const std::string& normalized);
 
 class Domain {
  public:
