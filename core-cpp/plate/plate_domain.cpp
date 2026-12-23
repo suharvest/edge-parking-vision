@@ -94,8 +94,40 @@ std::optional<std::string> plate_type_cn(const std::string& normalized) {
   return cp.size() == 7 ? std::optional<std::string>("cn_blue") : std::optional<std::string>("cn_green");
 }
 
+std::string normalize_global(const std::string& text) {
+  std::string out;
+  for (size_t i = 0; i < text.size();) {
+    unsigned char c = static_cast<unsigned char>(text[i]);
+    if (c == ' ' || c == '-' || c == '.' || c == '_' ||
+        (c == 0xc2 && i + 1 < text.size() && static_cast<unsigned char>(text[i + 1]) == 0xb7)) {
+      i += (c == 0xc2) ? 2 : 1;
+      continue;
+    }
+    if (c < 0x80) {
+      char u = static_cast<char>((c >= 'a' && c <= 'z') ? (c - 'a' + 'A') : c);
+      out.push_back(u);
+      ++i;
+      continue;
+    }
+    size_t n = utf8_width(text, i);
+    if (n == 0) return {};
+    out.append(text, i, n);
+    i += n;
+  }
+  return out;
+}
+
+std::optional<std::string> plate_type_global(const std::string& normalized) {
+  if (normalized.size() < 2 || normalized.size() > 10) return std::nullopt;
+  for (unsigned char c : normalized) {
+    const bool ok = (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+    if (!ok) return std::nullopt;
+  }
+  return std::string("global_latin");
+}
+
 Domain::Domain(Config config) : config_(std::move(config)) {
-  if (!id_ok(config_.site_id) || !id_ok(config_.camera_id) || config_.seq_state_dir.empty() || !std::isfinite(config_.dedup_s) || config_.dedup_s < 0) throw std::invalid_argument("invalid plate domain config");
+  if (!id_ok(config_.site_id) || !id_ok(config_.camera_id) || config_.seq_state_dir.empty() || !std::isfinite(config_.dedup_s) || config_.dedup_s < 0 || (config_.region != "cn" && config_.region != "global")) throw std::invalid_argument("invalid plate domain config");
   std::filesystem::create_directories(config_.seq_state_dir);
   seq_path_ = config_.seq_state_dir + "/seq.json";
   reserve_block();
@@ -145,10 +177,12 @@ uint64_t Domain::next_seq_for_test() { auto x=next_seq(); if(!x) throw std::runt
 std::optional<Json> Domain::on_text_read(const TextRead& r, double now, const SnapshotRef& snap) {
   if (!std::isfinite(now) || !finite01(r.min_char_conf) || r.votes < 1 || r.frames < 1 || !std::isfinite(static_cast<double>(r.wall_ms))) return std::nullopt;
   for (double x:r.bbox) if(!finite01(x)) return std::nullopt;
-  std::string norm=normalize_cn(r.text); auto type=plate_type_cn(norm); if(!type) return std::nullopt;
+  std::string norm = (config_.region == "global") ? normalize_global(r.text) : normalize_cn(r.text);
+  auto type = (config_.region == "global") ? plate_type_global(norm) : plate_type_cn(norm);
+  if (!type) return std::nullopt;
   auto it=last_emit_.find(norm); if(it!=last_emit_.end() && now-it->second < config_.dedup_s) return std::nullopt;
   auto seq=next_seq(); if(!seq)return std::nullopt;
-  Json body{{"plate",r.text},{"plate_normalized",norm},{"region","cn"},{"plate_type",*type},{"confidence",r.min_char_conf},{"votes",r.votes},{"frames",r.frames},{"bbox",Json::array({r.bbox[0],r.bbox[1],r.bbox[2],r.bbox[3]})},{"track_id",r.track_id}};
+  Json body{{"plate",r.text},{"plate_normalized",norm},{"region",config_.region},{"plate_type",*type},{"confidence",r.min_char_conf},{"votes",r.votes},{"frames",r.frames},{"bbox",Json::array({r.bbox[0],r.bbox[1],r.bbox[2],r.bbox[3]})},{"track_id",r.track_id}};
   if(!snap.present) body["snapshot"] = nullptr; else { if(snap.sha256.size()!=64||!std::all_of(snap.sha256.begin(),snap.sha256.end(),[](unsigned char c){return (c>='0'&&c<='9')||(c>='a'&&c<='f');})||snap.url.empty()||snap.width<1||snap.height<1)return std::nullopt; body["snapshot"]={{"url",snap.url},{"sha256",snap.sha256},{"width",snap.width},{"height",snap.height}}; }
   Json env={{"schema","parking.plate/1"},{"event_id",uuid4()},{"site_id",config_.site_id},{"camera_id",config_.camera_id},{"ts",r.wall_ms},{"seq",*seq},{"replayed",false}}; for(auto it=body.begin();it!=body.end();++it)env[it.key()]=it.value(); last_emit_[norm]=now; return env;
 }

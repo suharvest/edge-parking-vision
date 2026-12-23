@@ -48,8 +48,10 @@ def _parse_date(value: str, line: int, column: str) -> date | None:
         raise WhitelistError(f"line {line}: {column} 不是 YYYY-MM-DD: {value!r}") from None
 
 
-def parse_whitelist(text: str) -> list[WhitelistEntry]:
+def parse_whitelist(text: str, region: str = "cn") -> list[WhitelistEntry]:
     """解析 CSV 文本（接受 BOM），返回条目列表；任何错误抛 ``WhitelistError``。"""
+    if region not in ("cn", "global"):
+        raise ValueError(f"unsupported whitelist region: {region!r}")
     # utf-8-sig 语义：同时接受带与不带 BOM 的输入（§8 P1「BOM」）
     text = text.lstrip("\ufeff")
     reader = csv.reader(io.StringIO(text, newline=""))
@@ -75,7 +77,7 @@ def parse_whitelist(text: str) -> list[WhitelistEntry]:
         vu = _parse_date(vu_s, lineno, "valid_until")
         if vf and vu and vu < vf:
             raise WhitelistError(f"line {lineno}: valid_until 早于 valid_from")
-        key = normalize(plate, "cn")
+        key = normalize(plate, region)
         if key in seen:
             raise WhitelistError(f"line {lineno}: plate 重复（首见于 line {seen[key]}）: {plate}")
         seen[key] = lineno
@@ -84,15 +86,18 @@ def parse_whitelist(text: str) -> list[WhitelistEntry]:
 
 
 class Whitelist:
-    """normalize 后精确匹配 + 有效期判断。region 固定 cn（本期范围，§0.1）。"""
+    """normalize 后精确匹配 + 有效期判断（支持 ``cn`` 与 ``global``，默认 ``cn``）。"""
 
-    def __init__(self, entries: list[WhitelistEntry]):
+    def __init__(self, entries: list[WhitelistEntry], region: str = "cn"):
+        if region not in ("cn", "global"):
+            raise ValueError(f"unsupported whitelist region: {region!r}")
+        self._region = region
         self._entries = entries
-        self._index = {normalize(e.plate, "cn"): e for e in entries}
+        self._index = {normalize(e.plate, region): e for e in entries}
 
     @classmethod
-    def from_csv(cls, text: str) -> "Whitelist":
-        return cls(parse_whitelist(text))
+    def from_csv(cls, text: str, region: str = "cn") -> "Whitelist":
+        return cls(parse_whitelist(text, region=region), region=region)
 
     def __len__(self) -> int:
         return len(self._entries)
@@ -101,8 +106,8 @@ class Whitelist:
         return list(self._entries)
 
     def match(self, plate: str, region: str = "cn", *, on: date | None = None) -> WhitelistEntry | None:
-        """命中返回条目；未登记或不在有效期返回 None。"""
-        if region != "cn":
+        """命中返回条目；未登记、制式不匹配或不在有效期返回 None。"""
+        if region not in ("cn", "global") or region != self._region:
             return None
         entry = self._index.get(normalize(plate, region))
         if entry is None:

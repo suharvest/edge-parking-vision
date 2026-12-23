@@ -304,3 +304,42 @@ def test_whitelist_put_reports_bad_row_and_keeps_previous_file(tmp_path):
         assert c.on_plate_event(_event())["action"] == "open_pulse"
     finally:
         c.close()
+
+
+def test_global_gate_controller_matches_global_and_rejects_cn(tmp_path):
+    wl = tmp_path / "whitelist.csv"
+    wl.write_text(
+        "plate,label,valid_from,valid_until\n"
+        "7AA8822,US-Fleet,,\n"
+        "GOOD111,Vanity-O,,\n",
+        encoding="utf-8",
+    )
+    out = FakeGateOutput()
+    c = GateController({
+        "site_id": "demo-lot", "device_id": "r1124-gate", "region": "global",
+        "state_dir": str(tmp_path), "whitelist_path": str(wl),
+        "do_line": "unused", "pulse_ms": 500, "min_interval_s": 0,
+        "subscribe_cameras": ["gate-a"], "gate_id": "gate-a-barrier",
+        "http": {"port": 18081},
+        "mqtt": {"host": "localhost", "port": 1883, "username": "",
+                 "password": "", "keepalive_s": 30},
+    }, output=out, tx=RecordingPublisher(), clock=lambda: 100.0)
+    try:
+        # CN event must be rejected by a global gate
+        assert c.on_plate_event(_event(event_id="00000000-0000-4000-8000-000000000010")) is None
+        # Global event with O vs 0 preserved
+        assert c.on_plate_event(_event(
+            event_id="00000000-0000-4000-8000-000000000011",
+            plate="G00D111", plate_normalized="G00D111",
+            region="global", plate_type="global_latin",
+        )) is None
+        hit = c.on_plate_event(_event(
+            event_id="00000000-0000-4000-8000-000000000012",
+            plate="7AA8822", plate_normalized="7AA8822",
+            region="global", plate_type="global_latin",
+        ))
+        assert hit is not None and hit["action"] == "open_pulse"
+        assert hit["whitelist_label"] == "US-Fleet"
+        assert out.pulses == [500]
+    finally:
+        c.close()

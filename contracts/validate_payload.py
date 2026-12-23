@@ -160,6 +160,8 @@ def _check(schema: dict, value, path: str, base_file: str, errors: list[str],
             errors.append(f"{path}: 值 {value!r} 不匹配 pattern {schema['pattern']!r}")
         if "minLength" in schema and len(value) < schema["minLength"]:
             errors.append(f"{path}: 长度 {len(value)} < minLength {schema['minLength']}")
+        if "maxLength" in schema and len(value) > schema["maxLength"]:
+            errors.append(f"{path}: 长度 {len(value)} > maxLength {schema['maxLength']}")
         if schema.get("format") == "uuid":
             try:
                 uuid.UUID(value)

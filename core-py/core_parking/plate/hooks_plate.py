@@ -40,8 +40,8 @@ class PlateHooks:
         self.options = dict(options or {})
         self.device_id = device_id
         self.plate = dict(self.options.get("plate") or {})
-        if self.plate.get("region", "cn") != "cn":
-            raise ValueError("plate.region must be 'cn' in NRD-3 P2")
+        if self.plate.get("region", "cn") not in ("cn", "global"):
+            raise ValueError("plate.region must be 'cn' or 'global'")
         self.state_dir = Path(self.options.get("state_dir", "state"))
         self.snapshot_dir = Path(self.plate.get("snapshot_dir", self.state_dir / "snapshots"))
         self.snapshot_dir.mkdir(parents=True, exist_ok=True)
@@ -91,7 +91,13 @@ class PlateHooks:
             return [{"name": "plate_crop_picker", "config": cfg}]
         stage2 = dict(self.plate.get("stage2") or {})
         symbols = list(charset(region))
-        symbols[0] = ""  # BASE stage2 reserves the empty first symbol for blank.
+        if region == "cn":
+            symbols[0] = ""  # BASE stage2 reserves the empty first symbol for CTC blank.
+        else:
+            stage2.setdefault("decoder", "slot_argmax")
+            stage2.setdefault("ctc_layout", "tc")
+            stage2.setdefault("pad_char", "_")
+            stage2.setdefault("prob_output", True)
         stage2.update({"roi": self.plate.get("roi") or None, "charset": symbols})
         vote = dict(self.plate.get("vote") or {})
         vote.setdefault("source", "stage2")
@@ -113,10 +119,11 @@ class PlateHooks:
     def on_event(self, ctx, ev) -> list:
         if ev.type != "text_read":
             return []
+        region = self.plate.get("region", "cn")
         fields = dict(ev.fields or {})
         text = str(fields.get("text", ""))
-        norm = normalize(text, "cn")
-        ptype = plate_type(norm, "cn")
+        norm = normalize(text, region)
+        ptype = plate_type(norm, region)
         if not norm or ptype is None:
             return []
         if (isinstance(ev.track_id, bool) or not isinstance(ev.track_id, int) or ev.track_id < 0 or
@@ -150,7 +157,7 @@ class PlateHooks:
         body = {
             "plate": text,
             "plate_normalized": norm,
-            "region": "cn",
+            "region": region,
             "plate_type": ptype,
             "confidence": float(confidence), "votes": votes, "frames": frames,
             "bbox": list(bbox),

@@ -107,7 +107,7 @@
                    "snapshot_retention_days", "snapshot_max_mb"],
       "properties": {
         "mode":                     {"enum": ["full", "detect_only"]},
-        "region":                   {"enum": ["cn"], "description": "本期仅中国大陆制式（NRD-3 §0.1）；de 暂缓，不得出现"},
+        "region":                   {"enum": ["cn", "global"], "description": "车牌制式：cn（默认，中国大陆）或 global（北美/全球拉丁字符）"},
         "roi": {
           "type": "array",
           "minItems": 3,
@@ -140,7 +140,11 @@
         "max_per_track": {"type": "integer", "minimum": 1},
         "color":         {"enum": ["rgb", "bgr"]},
         "scale":         {"type": "number", "minimum": 0, "description": "像素归一化系数，如 1/255=0.0039215686"},
-        "backend":       {"type": "string", "description": "空串 = 跟随 backend.name；可为 \"cpu\" 回退"}
+        "backend":       {"type": "string", "description": "空串 = 跟随 backend.name；可为 \"cpu\" 回退"},
+        "decoder":       {"enum": ["ctc", "slot_argmax"], "description": "Stage-2 解码器：默认 ctc；fast-plate-ocr 使用 slot_argmax"},
+        "ctc_layout":    {"enum": ["ct", "tc"], "description": "Stage-2 输出张量布局：ct=[C,T] 或 tc=[T,C]"},
+        "pad_char":      {"type": "string", "maxLength": 1, "description": "slot_argmax 填充字符（默认 '_'）"},
+        "prob_output":   {"type": "boolean", "description": "输出已过 Softmax 概率分布时置 true，避免二次 softmax 置信度塌缩"}
       },
       "additionalProperties": false
     },

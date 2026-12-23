@@ -81,3 +81,26 @@ def test_field_errors_carry_line_number():
         parse_whitelist(f"{HEADER}\n京A12345,标签\n")
     with pytest.raises(WhitelistError, match="line 2.*早于"):
         parse_whitelist(f"{HEADER}\n京A12345,,2027-01-01,2026-01-01\n")
+
+
+def test_global_whitelist_preserves_o_vs_zero_and_isolates_region():
+    wl = Whitelist.from_csv(
+        f"{HEADER}\n"
+        "7AA-8822,Resident,,\n"
+        "GOOD111,Vanity-O,,\n"
+        "G00D111,Vanity-Zero,,\n"
+        "I1234,Letter-I,,\n",
+        region="global",
+    )
+    assert len(wl) == 4
+    assert wl.match("7aa 8822", region="global").label == "Resident"
+    assert wl.match("7AA8822___", region="global").label == "Resident"
+    assert wl.match("GOOD111", region="global").label == "Vanity-O"
+    assert wl.match("G00D111", region="global").label == "Vanity-Zero"
+    assert wl.match("11234", region="global") is None
+    assert wl.match("I1234", region="global").label == "Letter-I"
+    # Region isolation: CN lookup against global whitelist returns None and vice versa.
+    assert wl.match("7AA8822", region="cn") is None
+    cn_wl = Whitelist.from_csv(f"{HEADER}\n粤B12345,CN,,\n", region="cn")
+    assert cn_wl.match("粤B12345", region="global") is None
+    assert cn_wl.match("粤B12345", region="cn") is not None

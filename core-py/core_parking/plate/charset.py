@@ -16,7 +16,8 @@ import re
 
 __all__ = [
     "CN_PROVINCES", "CN_LETTERS", "DIGITS", "DE_LETTERS",
-    "CN_BLUE_RE", "CN_GREEN_RE", "DE_RE",
+    "GLOBAL_LETTERS", "GLOBAL_PAD_CHAR", "GLOBAL_ALPHABET",
+    "CN_BLUE_RE", "CN_GREEN_RE", "DE_RE", "GLOBAL_RE",
     "normalize", "plate_type", "accept_patterns", "match_patterns", "charset",
 ]
 
@@ -27,31 +28,41 @@ CN_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ"
 DIGITS = "0123456789"
 #: DE 字符集字母（Umlaut 本期不支持，§11 D5）
 DE_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+#: Global (fast-plate-ocr) 字母表：0-9 + A-Z + '_' 填充符（共 37 类）
+GLOBAL_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+GLOBAL_PAD_CHAR = "_"
+GLOBAL_ALPHABET = DIGITS + GLOBAL_LETTERS + GLOBAL_PAD_CHAR
 
 CN_BLUE_RE = re.compile(r"^[京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼][A-HJ-NP-Z][A-HJ-NP-Z0-9]{5}$")
 CN_GREEN_RE = re.compile(r"^[京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼][A-HJ-NP-Z][A-HJ-NP-Z0-9]{6}$")
 #: 规格 §6.4 原文（含 ÄÖÜ 位；去掉分隔符后匹配）。Umlaut 不支持见模块 docstring。
 DE_RE = re.compile(r"^[A-ZÄÖÜ]{1,3}[A-Z]{1,2}[1-9][0-9]{0,3}[EH]?$")
+#: 北美/全球拉丁字符车牌（2–10 位 A–Z / 0–9）
+GLOBAL_RE = re.compile(r"^[A-Z0-9]{2,10}$")
 
 _FORMATS = {
     "cn": (("cn_blue", CN_BLUE_RE), ("cn_green", CN_GREEN_RE)),
     "de": (("de", DE_RE),),
+    "global": (("global_latin", GLOBAL_RE),),
 }
 
 
 def normalize(plate: str, region: str) -> str:
-    """规格 §6.3：大写、去空格/连字符/间隔号/点；cn 另做 O→0、I→1。
+    """规格 §6.3：大写、去空格/连字符/间隔号/点；cn 另做 O→0、I→1；global 保留 O/I 并去 '_' 填充符。
 
     大陆车牌序号不使用 I、O（GA 36，原文需核实），识别把 0/1 误成 O/I 时在此纠回。
+    北美/全球车牌中 O 与 I 为合法字母，不做 O→0 / I→1 替换。
     """
     s = plate.upper().replace(" ", "").replace("-", "").replace("·", "").replace(".", "")
     if region == "cn":
         s = s.replace("O", "0").replace("I", "1")
+    elif region == "global":
+        s = s.replace(GLOBAL_PAD_CHAR, "")
     return s
 
 
 def plate_type(plate_normalized: str, region: str) -> str | None:
-    """返回 ``cn_blue|cn_green|de``；不匹配任何制式返回 None（规格 §6.1）。"""
+    """返回 ``cn_blue|cn_green|de|global_latin``；不匹配任何制式返回 None（规格 §6.1）。"""
     for name, rx in _FORMATS.get(region, ()):  # 未知 region → None
         if rx.fullmatch(plate_normalized):
             return name
@@ -77,6 +88,8 @@ def accept_patterns(region: str) -> list[list[dict]]:
         return [[{"set": AZ, "min": 1, "max": 3}, {"set": AZ, "min": 1, "max": 2},
                  {"set": "123456789", "min": 1, "max": 1},
                  {"set": D, "min": 0, "max": 3}, {"set": "EH", "min": 0, "max": 1}]]
+    if region == "global":
+        return [[{"set": D + GLOBAL_LETTERS, "min": 2, "max": 10}]]
     raise ValueError(f"unknown region: {region!r}")
 
 
@@ -105,9 +118,15 @@ def _match_pattern(text: str, pattern: list[dict]) -> bool:
 
 
 def charset(region: str) -> list[str]:
-    """CTC 字符表（index 0 为 blank），写入 ``stage2.charset``；长度即 ``num_classes``。"""
+    """字符表，写入 ``stage2.charset``；长度即 ``num_classes``。
+
+    ``cn`` / ``de`` 为 CTC 字符表（index 0 为 blank）；``global`` 为
+    ``fast-plate-ocr`` 固定槽位字符表（37 类，``'_'`` 为填充符）。
+    """
     if region == "cn":
         return ["<blank>"] + list(CN_PROVINCES) + list(CN_LETTERS) + list(DIGITS)
     if region == "de":
         return ["<blank>"] + list(DE_LETTERS) + list(DIGITS)
+    if region == "global":
+        return list(GLOBAL_ALPHABET)
     raise ValueError(f"unknown region: {region!r}")
