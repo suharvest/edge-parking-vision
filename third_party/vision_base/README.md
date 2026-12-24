@@ -8,4 +8,8 @@ The package is Python standard library only (it includes its own MQTT 3.1.1 clie
 `pyproject.toml` puts `third_party/` on the pytest path, so `import vision_base` works unchanged.
 The upstream `tests/` directory is not copied.
 
+One change is backported on top of that commit: the `backend.decoder.class_groups`
+check in `config.py`, from upstream commit `eb2f0f7c334f366fd8c38baf59ad922bdaa2e4d7`. It needs a `vb-runtime` that
+implements the key; older ones ignore it and count such vehicles twice.
+
 Update by re-copying the `*.py` files from the upstream path and changing the commit above.
