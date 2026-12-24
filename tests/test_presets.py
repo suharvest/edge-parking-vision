@@ -73,3 +73,14 @@ def test_yolox_preset_declares_decoder_and_input(rel_path: str):
     divide = inp.get("divide")
     assert _is_strict_number(divide) and divide == 1.0
     assert set(inp) == {"color_order", "divide"}
+
+
+@pytest.mark.parametrize("platform", ["jetson", "cpu"])
+def test_counting_preset_groups_vehicle_classes(platform):
+    """One vehicle seen as car and truck must count once; motorcycles stay separate."""
+    from vision_base.config import load, runtime_config
+
+    cfg = load(str(ROOT / f"platforms/{platform}/presets/counting.json"))
+    decoder = runtime_config(cfg, 0)["backend"]["decoder"]
+    assert decoder["class_groups"] == [[2, 5, 7]]
+    assert 3 in cfg.app["options"]["classes"]

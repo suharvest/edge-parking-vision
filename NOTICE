@@ -14,7 +14,8 @@ Copyright 2026 Seeed Studio
 
 - third_party/vision_base/（Python 包 vision_base，仅标准库）
   来源：Seeed-Solution/retail-vision，core-py/vision_base/，commit
-  2af1ee5b54b3c5cdfef61eb74d8bccbf51c89bc3，Apache License 2.0。
+  d03e0ec9ff81c1bff0589d623ea00a81e0fb0296，Apache License 2.0；config.py 另回移了
+  class_groups 校验（见该目录 README.md）。
   上游 LICENSE 原文在 third_party/vision_base/LICENSE；不含上游 tests/。
 
 本仓库自行编写、非拷贝的文件：

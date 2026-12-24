@@ -26,7 +26,9 @@ def test_jetson_preset_matches_registered_yolox(name, key, size, engine):
     assert cfg["backend"]["model_path"].endswith(engine)
     assert cfg["backend"]["input_size"] == size
     assert cfg["backend"]["input"] == {"color_order": "bgr", "divide": 1.0}
-    assert cfg["backend"]["decoder"] == {
+    decoder = dict(cfg["backend"]["decoder"])
+    decoder.pop("class_groups", None)
+    assert decoder == {
         "type": "yolox", "num_classes": 80, "strides": [8, 16, 32],
         "grid_center_activation": "none",
     }
