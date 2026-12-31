@@ -172,9 +172,10 @@ class SlotHooks:
             self.tx.start()
         self._stop.clear()
         self._wake.clear()
-        self._timer = threading.Thread(target=self._tick_loop,
-                                       name="parking-slots-tick", daemon=True)
-        self._timer.start()
+        timer = threading.Thread(target=self._tick_loop,
+                                 name="parking-slots-tick", daemon=True)
+        timer.start()
+        self._timer = timer
 
     def _make_default_tx(self):
         from ..transport import SpoolPublisher  # 惰性 import：P1 测试注入 self.tx
@@ -191,15 +192,27 @@ class SlotHooks:
     def close(self) -> None:
         self._stop.set()
         self._wake.set()
-        if self._timer is not None:
-            self._timer.join(timeout=2.0)
-            self._timer = None
+        timer = self._timer
+        self._timer = None
+        first_err: BaseException | None = None
+        if timer is not None and timer.ident is not None:
+            try:
+                timer.join(timeout=2.0)
+            except Exception as exc:  # noqa: BLE001
+                first_err = exc
         if self._owns_tx:
-            close = getattr(self.tx, "close", None)
-            if callable(close):
-                close()
+            tx = self.tx
             self.tx = None
             self._owns_tx = False
+            close = getattr(tx, "close", None)
+            if callable(close):
+                try:
+                    close()
+                except Exception as exc:  # noqa: BLE001
+                    if first_err is None:
+                        first_err = exc
+        if first_err is not None:
+            raise first_err
 
     # ------------------------------------------------------------------ AppHooks
 

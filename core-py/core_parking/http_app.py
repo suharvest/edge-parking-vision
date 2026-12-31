@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -42,7 +43,8 @@ _RECENT_READS = 5                # /preview.json recent_reads 条数（车牌预
 # 端口 → 存活的服务器。§S2 runtime.workers=1 时分片在未fork线程内运行，
 # 分片崩溃重启会重新 load_app：新 ParkingApp 必须复用已在监听的服务器
 # （旧实例未 close，直接再 bind 会 EADDRINUSE），并把 server.app 换成新实例。
-_SERVERS: dict[int, "ParkingHttp._ServerRef"] = {}
+_SERVERS: dict[tuple[str, int], "ParkingHttp._ServerRef"] = {}
+_SERVERS_LOCK = threading.Lock()
 
 
 def _clip01(v: float) -> float:
@@ -437,9 +439,10 @@ class ParkingHttp:
     """§S4 的 8080 业务端口；由 `config.ParkingApp.configure` 创建并启动。"""
 
     class _ServerRef:
-        def __init__(self, server: ThreadingHTTPServer):
+        def __init__(self, server: ThreadingHTTPServer, host: str):
             self.server = server
-            self.thread = None
+            self.host = host
+            self.thread: threading.Thread | None = None
 
     def __init__(self, app, *, host: str = "0.0.0.0", port: int | None = None) -> None:
         self.app = app
@@ -450,37 +453,60 @@ class ParkingHttp:
         self._ref = None
 
     def start(self) -> None:
-        ref = _SERVERS.get(self.port)
-        if ref is not None and ref.thread is not None and ref.thread.is_alive():
-            # 分片重启：复用已在监听的服务器，改指到新的 app 实例
-            ref.server.app = self.app          # type: ignore[attr-defined]
+        with _SERVERS_LOCK:
+            key = (self.host, self.port)
+            if self.port != 0:
+                ref = _SERVERS.get(key)
+                if ref is not None:
+                    if ref.thread is not None and ref.thread.is_alive():
+                        # 同进程分片重启：复用已在监听的服务器，改指到新的 app 实例
+                        ref.server.app = self.app      # type: ignore[attr-defined]
+                        self._ref = ref
+                        return
+                    # 清理已退出的残留表项，避免句柄泄漏或误阻塞重绑
+                    try:
+                        ref.server.server_close()
+                    except OSError:
+                        pass
+                    _SERVERS.pop(key, None)
+
+            # 跨进程或外部已占用端口时，ThreadingHTTPServer 绑定失败会立即关闭
+            # 套接字并向上抛出 OSError (EADDRINUSE)，绝不静默吞错。
+            server = ThreadingHTTPServer((self.host, self.port), _Handler)
+            server.daemon_threads = True
+            server.app = self.app                      # type: ignore[attr-defined]
+            server._jpg_last = {}                      # type: ignore[attr-defined]
+            ref = self._ServerRef(server, self.host)
+            ref.thread = threading.Thread(
+                target=server.serve_forever, name="parking-http", daemon=True)
+            try:
+                ref.thread.start()
+            except BaseException:
+                try:
+                    server.server_close()
+                except Exception:  # noqa: BLE001
+                    log.warning("ParkingHttp server_close failed during startup rollback",
+                                exc_info=True)
+                raise
+            bound_port = int(server.server_address[1])
+            self.port = bound_port
+            _SERVERS[(self.host, bound_port)] = ref
             self._ref = ref
-            return
-        import threading
-        server = ThreadingHTTPServer((self.host, self.port), _Handler)
-        server.daemon_threads = True
-        server.app = self.app                  # type: ignore[attr-defined]
-        server._jpg_last = {}                  # type: ignore[attr-defined]
-        ref = self._ServerRef(server)
-        ref.thread = threading.Thread(
-            target=server.serve_forever, name="parking-http", daemon=True)
-        ref.thread.start()
-        _SERVERS[self.port] = ref
-        self._ref = ref
-        self.port = server.server_address[1]
 
     def stop(self) -> None:
-        ref = self._ref
-        if ref is None:
-            return
-        # 只有当前仍指向本 app 的服务器才停（新实例已接管时不动它）
-        if getattr(ref.server, "app", None) is not self.app:
+        with _SERVERS_LOCK:
+            ref = self._ref
+            if ref is None:
+                return
+            # 只有当前仍指向本 app 的服务器才停（新实例已接管时不动它）
+            if getattr(ref.server, "app", None) is not self.app:
+                self._ref = None
+                return
+            ref.server.shutdown()
+            ref.server.server_close()
+            key = (self.host, self.port)
+            if _SERVERS.get(key) is ref:
+                del _SERVERS[key]
+            if ref.thread is not None and ref.thread.ident is not None:
+                ref.thread.join(timeout=5.0)
             self._ref = None
-            return
-        ref.server.shutdown()
-        ref.server.server_close()
-        if _SERVERS.get(self.port) is ref:
-            del _SERVERS[self.port]
-        if ref.thread is not None:
-            ref.thread.join(timeout=5.0)
-        self._ref = None

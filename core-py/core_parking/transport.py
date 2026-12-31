@@ -55,25 +55,42 @@ class SpoolPublisher:
         self._last_event_ts = 0
         factory = client_factory or default_client_factory
         self._client = factory(mqtt_opts, client_id, self._on_connect)
+        self._client_closed = False
         self._thread: threading.Thread | None = None
 
     # ------------------------------------------------------------ 生命周期
 
     def start(self) -> None:
-        self._thread = threading.Thread(target=self._run, name="spool-publisher",
-                                        daemon=True)
-        self._thread.start()
+        self._stop.clear()
+        thread = threading.Thread(target=self._run, name="spool-publisher",
+                                  daemon=True)
+        thread.start()
+        self._thread = thread
         self._client.connect()
         if self.spool.depth:
             self._drain_pending.set()
 
     def close(self, timeout_s: float = 5.0) -> None:
         self._stop.set()
-        if self._thread is not None:
-            self._thread.join(timeout_s)
-        close = getattr(self._client, "close", None)
-        if close is not None:
-            close()
+        thread = self._thread
+        self._thread = None
+        first_err: BaseException | None = None
+        if thread is not None and thread.ident is not None:
+            try:
+                thread.join(timeout_s)
+            except Exception as exc:  # noqa: BLE001
+                first_err = exc
+        if not self._client_closed:
+            self._client_closed = True
+            close = getattr(self._client, "close", None)
+            if callable(close):
+                try:
+                    close()
+                except Exception as exc:  # noqa: BLE001
+                    if first_err is None:
+                        first_err = exc
+        if first_err is not None:
+            raise first_err
 
     # ------------------------------------------------------------- 钩子侧
 

@@ -286,7 +286,10 @@ class ParkingApp(ParkingHooks):
         try:
             self._configure(options, device_id)
         except Exception:
-            self.close()
+            try:
+                self.close()
+            except Exception:  # noqa: BLE001
+                log.exception("ParkingApp cleanup failed after configure error")
             raise
 
     def _configure(self, options: dict, device_id: str) -> None:
@@ -315,21 +318,46 @@ class ParkingApp(ParkingHooks):
                  device_id, self.http.port, self.events_out)
 
     def close(self) -> None:
-        if self.plate_hooks is not None:
-            self.plate_hooks.close()
-            self.plate_hooks = None
-        if self.http is not None:
-            self.http.stop()
-            self.http = None
-        super().close()
+        first_err: BaseException | None = None
+        plate_hooks = self.plate_hooks
+        self.plate_hooks = None
+        if plate_hooks is not None:
+            try:
+                plate_hooks.close()
+            except Exception as exc:  # noqa: BLE001
+                first_err = exc
+        http = self.http
+        self.http = None
+        if http is not None:
+            try:
+                http.stop()
+            except Exception as exc:  # noqa: BLE001
+                if first_err is None:
+                    first_err = exc
+        try:
+            super().close()
+        except Exception as exc:  # noqa: BLE001
+            if first_err is None:
+                first_err = exc
         tx = self.tx
         close = getattr(tx, "close", None)
         if callable(close):
-            close()
+            try:
+                close()
+            except Exception as exc:  # noqa: BLE001
+                if first_err is None:
+                    first_err = exc
         with self._events_mu:
-            if self._events_file is not None:
-                self._events_file.close()
-                self._events_file = None
+            events_file = self._events_file
+            self._events_file = None
+            if events_file is not None:
+                try:
+                    events_file.close()
+                except Exception as exc:  # noqa: BLE001
+                    if first_err is None:
+                        first_err = exc
+        if first_err is not None:
+            raise first_err
 
     # ------------------------------------------------------------ 组装
 
@@ -388,7 +416,11 @@ class ParkingApp(ParkingHooks):
         try:
             tx.start()
         except Exception:
-            tx.close()
+            try:
+                tx.close()
+            except Exception:  # noqa: BLE001
+                log.warning("ParkingApp default SpoolPublisher cleanup failed after start error",
+                            exc_info=True)
             raise
         return tx
 
