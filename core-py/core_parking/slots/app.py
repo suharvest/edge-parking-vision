@@ -91,6 +91,16 @@ class SlotsApp(SlotHooks):
     # ------------------------------------------------------------ 基座约定
 
     def configure(self, options: dict, device_id: str) -> None:
+        try:
+            self._configure(options, device_id)
+        except Exception:
+            try:
+                self.close()
+            except Exception:  # noqa: BLE001
+                log.exception("SlotsApp cleanup failed after configure error")
+            raise
+
+    def _configure(self, options: dict, device_id: str) -> None:
         opts = dict(options or {})
         opts.setdefault("state_dir", "state")
         override_path = Path(opts["state_dir"]) / _OVERRIDE_NAME
@@ -110,10 +120,21 @@ class SlotsApp(SlotHooks):
                  device_id, self.http.port)
 
     def close(self) -> None:
-        if self.http is not None:
-            self.http.stop()
-            self.http = None
-        super().close()
+        http = self.http
+        self.http = None
+        first_err: BaseException | None = None
+        if http is not None:
+            try:
+                http.stop()
+            except Exception as exc:  # noqa: BLE001
+                first_err = exc
+        try:
+            super().close()
+        except Exception as exc:  # noqa: BLE001
+            if first_err is None:
+                first_err = exc
+        if first_err is not None:
+            raise first_err
 
     # ------------------------------------------------------------ HTTP 后端
 

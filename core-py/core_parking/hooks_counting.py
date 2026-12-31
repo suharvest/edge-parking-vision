@@ -205,9 +205,10 @@ class ParkingHooks:
         if self.tx is None:
             self.tx = self._make_default_tx()
         self._stop.clear()
-        self._timer = threading.Thread(target=self._tick_loop,
-                                       name="parking-occupancy-tick", daemon=True)
-        self._timer.start()
+        timer = threading.Thread(target=self._tick_loop,
+                                 name="parking-occupancy-tick", daemon=True)
+        timer.start()
+        self._timer = timer
 
     def _make_default_tx(self):
         # C2 的 transport.SpoolPublisher；C1 阶段不存在，测试必须注入 self.tx。
@@ -216,9 +217,10 @@ class ParkingHooks:
 
     def close(self) -> None:
         self._stop.set()
-        if self._timer is not None:
-            self._timer.join(timeout=2.0)
-            self._timer = None
+        timer = self._timer
+        self._timer = None
+        if timer is not None and timer.ident is not None:
+            timer.join(timeout=2.0)
 
     # ------------------------------------------------------------------ AppHooks
 
